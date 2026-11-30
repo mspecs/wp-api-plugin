@@ -76,6 +76,10 @@ expect('basic-sub', Mspecs_Admin::sanitize_settings($new_login)['api_subscriber'
 http_response(401, array('message' => 'Invalid token'));
 expect('basic-sub', Mspecs_Admin::sanitize_settings($new_login)['api_subscriber']);
 
+// Switching to an MspxToken always drops it: the token doesn't use one, and lists every service's
+http_response(200, array(array('subscriberId' => 'basic-sub')));
+expect('', Mspecs_Admin::sanitize_settings(array('api_access_token' => 'MspxToken123', 'api_subscriber' => 'basic-sub'))['api_subscriber']);
+
 // Without a login change it isn't checked
 http_response(200, array());
 expect('basic-sub', Mspecs_Admin::sanitize_settings(array('api_access_token' => 'old', 'api_subscriber' => 'basic-sub'))['api_subscriber']);

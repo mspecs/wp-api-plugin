@@ -85,21 +85,30 @@ class Mspecs_Admin {
         // the new login can't act for, so the next API request finds the right one. Otherwise a
         // basic auth subscriber gets a website app token 403 and its webhooks are rejected.
         $login_keys = array_flip(array('api_access_token', 'api_username', 'api_domain'));
-        if(!empty($settings['api_subscriber']) && array_intersect_key($settings, $login_keys) != array_intersect_key($old_settings, $login_keys)){
-            require_once(MSPECS_PLUGIN_DIR . 'inc/class.mspecs-api-client.php');
-            $client = new Mspecs_Api_Client(
-                mspecs_get($settings, 'api_username', ''),
-                mspecs_get($settings, 'api_password', ''),
-                mspecs_get($settings, 'api_access_token', ''),
-                '',
-                mspecs_get($settings, 'api_domain', '')
-            );
-            $subscribers = $client->get_all_subscribers();
+        if(empty($settings['api_subscriber']) || array_intersect_key($settings, $login_keys) == array_intersect_key($old_settings, $login_keys)){
+            return $settings;
+        }
 
-            // Keep it if the API can't be asked
-            if(!is_wp_error($subscribers) && !in_array($settings['api_subscriber'], array_column($subscribers, 'subscriberId'), true)){
-                $settings['api_subscriber'] = '';
-            }
+        // The old MspxToken website token doesn't use one, and it lists the subscribers of every
+        // service the organization has, so checking the list would keep the wrong one
+        if(strpos(mspecs_get($settings, 'api_access_token', ''), 'MspxToken') === 0){
+            $settings['api_subscriber'] = '';
+            return $settings;
+        }
+
+        require_once(MSPECS_PLUGIN_DIR . 'inc/class.mspecs-api-client.php');
+        $client = new Mspecs_Api_Client(
+            mspecs_get($settings, 'api_username', ''),
+            mspecs_get($settings, 'api_password', ''),
+            mspecs_get($settings, 'api_access_token', ''),
+            '',
+            mspecs_get($settings, 'api_domain', '')
+        );
+        $subscribers = $client->get_all_subscribers();
+
+        // Keep it if the API can't be asked
+        if(!is_wp_error($subscribers) && !in_array($settings['api_subscriber'], array_column($subscribers, 'subscriberId'), true)){
+            $settings['api_subscriber'] = '';
         }
 
         return $settings;
