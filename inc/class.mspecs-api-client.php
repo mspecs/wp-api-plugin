@@ -6,8 +6,14 @@ class Mspecs_Api_Client {
     private $url;
     private $subscriberId;
 
+    // Tokens identify the subscription themselves. A subscriber ID left over from basic
+    // auth is ignored, since sending it makes the API reject a website app token.
+    public static function get_subscriber_id(){
+        return empty(mspecs_settings('api_access_token')) ? mspecs_settings('api_subscriber') : '';
+    }
+
     public static function init(){
-        $subscriberId = mspecs_settings('api_subscriber');
+        $subscriberId = self::get_subscriber_id();
 
         // Automatically set subscriber ID if missing, only if using basic auth
         if(empty($subscriberId) && empty(mspecs_settings('api_access_token'))){

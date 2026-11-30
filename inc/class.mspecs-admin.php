@@ -96,9 +96,7 @@ class Mspecs_Admin {
             <h3>Instructions:</h3>
             <a href="https://support.mspecs.se/sv-SE/support/solutions/articles/13000098836-wordpress-plugin-ny-"  target="_blank">READ ME</a>
             <ul>
-                <li>Basic auth is deprecated. Use an app token instead: in Mspecs, create a website token under Company settings → Website settings and paste it in AccessToken.</li>
-                <li>Subscriber ID is only needed for app tokens that aren\'t tied to one service.</li>
-            </ul>
+                <li>Basic auth is deprecated. Use an app token instead: in Mspecs, create a website token under Company settings → Website settings and paste it in AccessToken.</li>            </ul>
         </p>';
     }
 
@@ -128,8 +126,8 @@ class Mspecs_Admin {
         self::display_settings_field('api_password', $class, 'password');
     }
     public static function api_subscriber_callback(){
-        // Shown for both auth types: app tokens not tied to one service need it too
-        self::display_settings_field('api_subscriber');
+        $class = 'basic_auth' . self::getHideClassIfEq('0');
+        self::display_settings_field('api_subscriber', $class);
     }
     public static function api_access_token_callback(){
         $class = 'token_auth'.self::getHideClassIfEq('1');
