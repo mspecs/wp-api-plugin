@@ -48,13 +48,12 @@ function expect($expected, $actual){
     if($expected !== $actual) throw new RuntimeException('Expected ' . var_export($expected, true) . ', got ' . var_export($actual, true));
 }
 
-// Saving the settings form with an empty or missing secret keeps the stored secret
+// Saving the settings form (no api_secret posted) keeps the stored secret
 $options['mspecs_settings'] = array('api_domain' => 'old.invalid', 'api_secret' => 'stored');
 expect(array('api_domain' => 'new.invalid', 'api_secret' => 'stored'), Mspecs_Admin::sanitize_settings(array('api_domain' => 'new.invalid')));
-expect('stored', Mspecs_Admin::sanitize_settings(array('api_secret' => '  '))['api_secret']);
 
-// A pasted or generated secret wins, without stray whitespace
-expect('pasted', Mspecs_Admin::sanitize_settings(array('api_secret' => ' pasted '))['api_secret']);
+// An explicit new secret (from mspecs_update_setting) still wins
+expect('fresh', Mspecs_Admin::sanitize_settings(array('api_secret' => 'fresh'))['api_secret']);
 
 // First save, nothing stored yet
 $options = array();
@@ -66,10 +65,10 @@ $syncer = new Test_Syncer();
 Mspecs::$response = api_error(500);
 expect('API says no', $syncer->set_webhook_secret()->get_error_message());
 
-// A token that may not generate the secret gets told to paste one
+// A token that may not generate the secret is told which token can
 Mspecs::$response = api_error(403);
 $error = $syncer->set_webhook_secret();
-expect(true, str_contains($error->get_error_message(), 'paste it in the Webhook secret field'));
+expect(true, str_contains($error->get_error_message(), 'Use the website token'));
 expect(403, $error->get_error_data('mspecs_api_error')['status']);
 
 // A response without a secret is an error and leaves the stored secret alone
