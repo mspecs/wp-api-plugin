@@ -70,14 +70,36 @@ class Mspecs_Admin {
         add_settings_field('mspecs_webhook_url', __('Webhook URL', 'mspecs'), array('Mspecs_Admin', 'webhook_url_callback'), 'mspecs', 'mspecs_api_settings');
     }
 
-    // The webhook secret field is read-only and never posted, so keep the stored
-    // secret instead of letting a settings save wipe it.
     public static function sanitize_settings($settings){
         $settings = is_array($settings) ? $settings : array();
+        $old_settings = get_option('mspecs_settings');
+        $old_settings = is_array($old_settings) ? $old_settings : array();
 
+        // The webhook secret field is read-only and never posted, so keep the stored
+        // secret instead of letting a settings save wipe it.
         if(!isset($settings['api_secret'])){
-            $old_settings = get_option('mspecs_settings');
             $settings['api_secret'] = isset($old_settings['api_secret']) ? $old_settings['api_secret'] : '';
+        }
+
+        // A subscriber ID belongs to the login it was found for. When the login changes, drop one
+        // the new login can't act for, so the next API request finds the right one. Otherwise a
+        // basic auth subscriber gets a website app token 403 and its webhooks are rejected.
+        $login_keys = array_flip(array('api_access_token', 'api_username', 'api_domain'));
+        if(!empty($settings['api_subscriber']) && array_intersect_key($settings, $login_keys) != array_intersect_key($old_settings, $login_keys)){
+            require_once(MSPECS_PLUGIN_DIR . 'inc/class.mspecs-api-client.php');
+            $client = new Mspecs_Api_Client(
+                mspecs_get($settings, 'api_username', ''),
+                mspecs_get($settings, 'api_password', ''),
+                mspecs_get($settings, 'api_access_token', ''),
+                '',
+                mspecs_get($settings, 'api_domain', '')
+            );
+            $subscribers = $client->get_all_subscribers();
+
+            // Keep it if the API can't be asked
+            if(!is_wp_error($subscribers) && !in_array($settings['api_subscriber'], array_column($subscribers, 'subscriberId'), true)){
+                $settings['api_subscriber'] = '';
+            }
         }
 
         return $settings;
@@ -96,7 +118,8 @@ class Mspecs_Admin {
             <h3>Instructions:</h3>
             <a href="https://support.mspecs.se/sv-SE/support/solutions/articles/13000098836-wordpress-plugin-ny-"  target="_blank">READ ME</a>
             <ul>
-                <li>Basic auth is deprecated. Use an app token instead: in Mspecs, create a website token under Company settings → Website settings and paste it in AccessToken.</li>            </ul>
+                <li>Basic auth is deprecated. Use an app token instead: in Mspecs, create a website token under Company settings → Website settings and paste it in AccessToken.</li>
+                <li>Subscriber ID is found automatically. Set it only if your login has more than one subscriber.</li>            </ul>
         </p>';
     }
 
@@ -126,8 +149,8 @@ class Mspecs_Admin {
         self::display_settings_field('api_password', $class, 'password');
     }
     public static function api_subscriber_callback(){
-        $class = 'basic_auth' . self::getHideClassIfEq('0');
-        self::display_settings_field('api_subscriber', $class);
+        // Shown for both auth types: an app token with several subscribers needs it set too
+        self::display_settings_field('api_subscriber');
     }
     public static function api_access_token_callback(){
         $class = 'token_auth'.self::getHideClassIfEq('1');

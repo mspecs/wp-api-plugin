@@ -9,8 +9,7 @@ class Mspecs_Webhook {
     public static function validate_request_or_die($raw_data) {
         $data = json_decode($raw_data, true);
         $subscriberId = mspecs_get($data, 'subscriberId');
-        $expected = Mspecs_Api_Client::get_subscriber_id();
-        if(empty($expected) || $subscriberId === $expected){
+        if(empty(mspecs_settings('api_subscriber')) || $subscriberId === mspecs_settings('api_subscriber')){
             // Verify signature
             $secret = mspecs_settings('api_secret');
             if(!empty($secret)){

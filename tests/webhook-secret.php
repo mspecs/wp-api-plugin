@@ -35,6 +35,11 @@ function is_wp_error($value){ return $value instanceof WP_Error; }
 function get_option($key, $default = false){ global $options; return $options[$key] ?? $default; }
 function mspecs_update_setting($key, $value){ global $options; $options['mspecs_settings'][$key] = $value; }
 function api_error($status){ return new WP_Error('mspecs_api_error', 'API says no', array('status' => $status)); }
+$http_response = null;
+function wp_remote_request($url, $args){ global $http_response; return $http_response; }
+function wp_remote_retrieve_body($response){ return $response['body']; }
+function wp_remote_retrieve_response_code($response){ return $response['code']; }
+function http_response($code, $body){ global $http_response; $http_response = array('code' => $code, 'body' => json_encode($body)); }
 
 require dirname(__DIR__) . '/inc/helpers.php';
 require dirname(__DIR__) . '/inc/class.mspecs-admin.php';
@@ -58,6 +63,23 @@ expect('fresh', Mspecs_Admin::sanitize_settings(array('api_secret' => 'fresh'))[
 // First save, nothing stored yet
 $options = array();
 expect('', Mspecs_Admin::sanitize_settings(array())['api_secret']);
+
+// Changing the login drops a subscriber ID the new login can't act for, so it's found again
+$options['mspecs_settings'] = array('api_access_token' => 'old', 'api_subscriber' => 'basic-sub');
+$new_login = array('api_access_token' => 'new', 'api_subscriber' => 'basic-sub');
+http_response(200, array(array('subscriberId' => 'own-sub')));
+expect('', Mspecs_Admin::sanitize_settings($new_login)['api_subscriber']);
+
+// ...but keeps one the new login can act for, or when the API can't be asked
+http_response(200, array(array('subscriberId' => 'own-sub'), array('subscriberId' => 'basic-sub')));
+expect('basic-sub', Mspecs_Admin::sanitize_settings($new_login)['api_subscriber']);
+http_response(401, array('message' => 'Invalid token'));
+expect('basic-sub', Mspecs_Admin::sanitize_settings($new_login)['api_subscriber']);
+
+// Without a login change it isn't checked
+http_response(200, array());
+expect('basic-sub', Mspecs_Admin::sanitize_settings(array('api_access_token' => 'old', 'api_subscriber' => 'basic-sub'))['api_subscriber']);
+$options = array();
 
 $syncer = new Test_Syncer();
 
