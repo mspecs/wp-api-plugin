@@ -185,8 +185,14 @@ class Mspecs_Api_Client {
             if(is_wp_error($page)) return $page;
 
             $deal_ids = array_merge($deal_ids, array_column(mspecs_get($page, 'deals', array()), 'id'));
+            $previous = $next;
             $next = mspecs_get($page, 'next');
             unset($page);
+
+            // A cursor that does not advance would loop until the request times out
+            if(!empty($next) && $next === $previous){
+                return new WP_Error('mspecs_api_pagination_error', 'Sold deals pagination did not advance');
+            }
         }while(!empty($next));
 
         return $deal_ids;

@@ -141,6 +141,12 @@ $tests['sold pagination follows cursors even when a page is empty'] = function()
     };
     expect(array('sold-1'), Mspecs::$api_client->get_all_sold_deal_ids());
 };
+$tests['a repeated sold cursor fails instead of looping'] = function(){
+    global $http, $requests;
+    $http = function($path, $query){ return response(array('deals' => array(), 'next' => 'same')); };
+    expect(true, is_wp_error(Mspecs::$api_client->get_all_sold_deal_ids()));
+    expect(2, count($requests));
+};
 $tests['empty sold results preserve published deals and dispatch preference'] = function(){
     global $http;
     $http = function($path, $query){
