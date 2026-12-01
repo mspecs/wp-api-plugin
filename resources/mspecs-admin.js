@@ -1,11 +1,12 @@
 jQuery(function($){
     $(document).on('click', '.mspecs-actions-wrapper button', function(e){
         var $button = $(this);
+        var action = $button.attr('data-action');
 
-        // if(confirm('Please confirm that you would like to:\n\n' + $button.text().trim() + '\n')){
+        // Generating a secret replaces it in Mspecs straight away
+        if(action !== 'generate_webhook_secret' || confirm('Please confirm that you would like to:\n\n' + $button.text().trim() + '\n')){
             $button.addClass('loading');
 
-            var action = $button.attr('data-action');
             var nonce = $button.attr('data-nonce');
 
             $.post(mspecs_admin.ajax_url, {
@@ -21,8 +22,11 @@ jQuery(function($){
             })
             .always(function(){
                 $button.removeClass('loading');
+
+                // Show the new secret, or the error notice
+                if(action === 'generate_webhook_secret') location.reload();
             });
-        // }
+        }
     });
     
     $('.hide_on_load').parent().parent().toggleClass('hide');

@@ -280,6 +280,9 @@ $tests['subscriber autodetection cannot dispatch deletions before resync validat
 $tests['20,000 sold objects sync within a 128 MB memory limit'] = function(){
     run_isolated_test('sold-memory.php');
 };
+$tests['saving settings keeps the webhook secret, and API errors are returned'] = function(){
+    run_isolated_test('webhook-secret.php');
+};
 
 $failed = 0;
 foreach($tests as $name => $test){
