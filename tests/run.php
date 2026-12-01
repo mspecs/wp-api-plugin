@@ -70,7 +70,9 @@ require MSPECS_PLUGIN_DIR . 'inc/class.mspecs-store.php';
 
 class Test_Syncer extends Mspecs_Syncer {
     public $deleted_files = array();
+    public $deleted_images = array();
     public function download_image($image){ return $image; }
+    public function delete_image($image){ $this->deleted_images[] = $image; }
     public function download_file($file){ return $file; }
     public function delete_file($file){ $this->deleted_files[] = $file; }
 }
@@ -156,7 +158,7 @@ $tests['empty sold results preserve published deals and dispatch preference'] = 
     expect(array('active-1'), queued_ids());
     expect(0, Mspecs::$syncer->dispatches);
 };
-$tests['failed sold pages report an error without queuing a partial import'] = function(){
+$tests['failed sold pages still sync published deals and report the error'] = function(){
     global $http;
     $http = function($path, $query){
         if($path === '/api/marketing/deals') return response(array(array('id' => 'active-1')));
@@ -166,8 +168,8 @@ $tests['failed sold pages report an error without queuing a partial import'] = f
     $result = Mspecs_Sync_Manager::sync_all_deals();
     expect(true, is_wp_error($result));
     expect('Sold page unavailable', Mspecs_Error_Handler::$latest_error);
-    expect(array(), Mspecs::$syncer->queue);
-    expect(0, Mspecs::$syncer->dispatches);
+    expect(array('active-1'), queued_ids());
+    expect(1, Mspecs::$syncer->dispatches);
 };
 $tests['failed published requests stop before fetching sold deals'] = function(){
     global $http, $requests;
@@ -242,6 +244,21 @@ $tests['non-array stored file metadata is handled safely'] = function(){
         respond_with_deal(sold_deal());
         expect(false, Mspecs::$syncer->download_deal('sold-1'));
         expect(array(), $stored_meta['files']);
+    }
+};
+$tests['missing incoming or stored images are handled safely'] = function(){
+    global $old_deal, $stored_meta;
+    $old_image = array('originalPath' => 'old/front.jpg');
+    foreach(array('', array($old_image)) as $old_images){
+        $old_deal = (object) array('ID' => 1);
+        $stored_meta = array('images' => $old_images, 'files' => array());
+        Mspecs::$syncer->deleted_images = array();
+        $deal = sold_deal();
+        unset($deal['images']);
+        respond_with_deal($deal);
+        expect(false, Mspecs::$syncer->download_deal('sold-1'));
+        expect($old_images ? array($old_image) : array(), Mspecs::$syncer->deleted_images);
+        expect(array(), $stored_meta['images']);
     }
 };
 $tests['present files are retained while removed files are deleted'] = function(){

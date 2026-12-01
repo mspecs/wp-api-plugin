@@ -23,8 +23,10 @@ class Mspecs_Sync_Manager {
     public static function full_resync(){
         // Client initialization can trigger a settings hook that dispatches the queue.
         // Finish fetching both lists before adding any destructive work to it.
-        $deal_ids = self::get_all_deal_ids();
+        $deal_ids = self::get_all_deal_ids($sold_error);
         if(is_wp_error($deal_ids)) return $deal_ids;
+        // Deleting first means a missing sold list would drop sold deals for good
+        if($sold_error) return $sold_error;
 
         self::download_subscriber_details(false);
         self::delete_all_deals(false);
@@ -57,7 +59,8 @@ class Mspecs_Sync_Manager {
     }
 
     public static function sync_all_deals($dispatch = true){
-        $deal_ids = self::get_all_deal_ids();
+        // Nothing is deleted here, so a sold list failure still syncs published deals
+        $deal_ids = self::get_all_deal_ids($sold_error);
         if(is_wp_error($deal_ids)) return $deal_ids;
 
         foreach($deal_ids as $deal_id){
@@ -65,9 +68,17 @@ class Mspecs_Sync_Manager {
         }
 
         if($dispatch) self::dispatch();
+
+        return $sold_error;
     }
 
-    private static function get_all_deal_ids(){
+    /**
+     * Published and sold deal IDs. A sold list failure is passed back in $sold_error
+     * with only the published IDs returned.
+     *
+     * @return string[]|WP_Error
+     */
+    private static function get_all_deal_ids(&$sold_error = null){
         $api_client = Mspecs::get_api_client();
         $deals = $api_client->get_all_deals();
 
@@ -85,8 +96,9 @@ class Mspecs_Sync_Manager {
         if(is_wp_error($sold_deal_ids)){
             mspecs_log($sold_deal_ids);
             Mspecs_Error_Handler::set_latest_error($sold_deal_ids->get_error_message());
+            $sold_error = $sold_deal_ids;
 
-            return $sold_deal_ids;
+            return $deal_ids;
         }
 
         return array_unique(array_merge($deal_ids, $sold_deal_ids));

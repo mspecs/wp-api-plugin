@@ -311,23 +311,23 @@ class Mspecs_Syncer extends Mspecs_WP_Background_Process{
         }
 
         // Download images
-        $images = $get('images');
-        if(is_array($images)){
-            foreach($images as $i => $image){
-                $downloaded = $this->download_image($image);
-                if(is_wp_error($downloaded)){
-                    // TODO: Handle error
-                    $api_client->set_deal_status_error($mspecs_id);
-                    return $downloaded;
-                }
-
-                $meta['images'][$i] = $downloaded;
+        $images = $get('images', array());
+        $meta['images'] = is_array($images) ? $images : array();
+        foreach($meta['images'] as $i => $image){
+            $downloaded = $this->download_image($image);
+            if(is_wp_error($downloaded)){
+                // TODO: Handle error
+                $api_client->set_deal_status_error($mspecs_id);
+                return $downloaded;
             }
+
+            $meta['images'][$i] = $downloaded;
         }
 
         // Delete removed images
         if($old_deal){
             $old_images = mspecs_get_deal_meta('images', $old_deal);
+            $old_images = is_array($old_images) ? $old_images : array();
             $new_images = wp_list_pluck($meta['images'], 'originalPath');
 
             foreach($old_images as $old_image){

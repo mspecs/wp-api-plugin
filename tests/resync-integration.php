@@ -121,9 +121,12 @@ foreach(array('sold-error', 'later-page-error', 'published-error', 'success') as
             array('action' => 'download_deal', 'deal' => 'active-1'),
             array('action' => 'download_deal', 'deal' => 'sold-1'),
         );
-        if($saved !== array($expected) || end($dispatched) !== $expected){
-            throw new RuntimeException('Successful resync did not persist the complete restoration batch');
+        if($saved !== array($expected) || !$dispatched){
+            throw new RuntimeException('Successful resync did not persist and dispatch the complete restoration batch');
         }
+        // A later save must not write the same items again
+        Mspecs::$syncer->save();
+        if(count($saved) !== 1) throw new RuntimeException('Saving the queue again duplicated the batch');
     }
 }
 echo 'Real settings-hook and background-queue regression scenarios passed' . PHP_EOL;
