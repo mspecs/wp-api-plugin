@@ -36,3 +36,10 @@ jobs:
       with:
         artifacts: "mspecs-dist.zip"
         token: ${{ secrets.GITHUB_TOKEN }}
+        # A release published from the GitHub UI already exists when the tag push runs this.
+        # Attach the zip to it instead of failing, and keep its notes, name and status.
+        allowUpdates: true
+        omitBodyDuringUpdate: true
+        omitNameDuringUpdate: true
+        omitDraftDuringUpdate: true
+        omitPrereleaseDuringUpdate: true
