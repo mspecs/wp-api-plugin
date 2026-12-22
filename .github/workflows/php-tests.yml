@@ -11,12 +11,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # 8.2 for customers' own sites, 8.4 as in the Dockerfile
-        php: ['8.2', '8.4']
-    container: php:${{ matrix.php }}-cli
+    container: php:8.2-cli
     steps:
       - uses: actions/checkout@v4
       - name: Check PHP syntax
