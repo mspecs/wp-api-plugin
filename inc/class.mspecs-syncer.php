@@ -66,6 +66,12 @@ class Mspecs_Syncer extends Mspecs_WP_Background_Process{
                 Mspecs_Error_Handler::set_latest_error($result->get_error_message());
             }
 
+            // Retrying a rejected token or a missing scope won't help, and with app tokens every
+            // failed attempt counts towards the API's failure limit, which blocks the token
+            if($http_status === 401 || $http_status === 403){
+                return false;
+            }
+
             return $item;
         }
 
@@ -664,6 +670,12 @@ class Mspecs_Syncer extends Mspecs_WP_Background_Process{
     public function set_webhook_secret(){
         $api_client = Mspecs::get_api_client();
         $response = $api_client->generate_webhook_secret();
+
+        // Only the website app token, or an app token with integration:provider that isn't tied
+        // to one service, may generate the secret. The raw API error doesn't say what to use.
+        if(mspecs_get($response, 'error_data.mspecs_api_error.status') === 403){
+            return new WP_Error('mspecs_api_error', __('This access token can\'t generate a webhook secret. Use the website token from Company settings → Website settings in Mspecs, or an app token with the integration:provider scope.', 'mspecs'), $response->get_error_data('mspecs_api_error'));
+        }
         if(is_wp_error($response)) return $response;
 
         $secret = mspecs_get($response, 'secret');
